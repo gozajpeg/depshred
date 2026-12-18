@@ -5,6 +5,8 @@ import { auditProject } from '../src/audit.js';
 import { checkPackageUsage, EXIT_CODES } from '../src/checker.js';
 import { generateMigrationPatch, generateUnifiedDiff } from '../src/patcher.js';
 import { getNativeRule, getAltRule, compareVersions } from '../src/rules/index.js';
+import { detectPackageManager } from '../src/detector.js';
+import { VERSION } from '../src/version.js';
 
 test('compareVersions accurately compares semantic versions', () => {
   assert.equal(compareVersions('20.6.0', '18.0.0'), 1);
@@ -25,6 +27,24 @@ test('getNativeRule checks version support boundaries', () => {
 
   const globOn22 = getNativeRule('glob', '22.0.0');
   assert.equal(globOn22.isSupported, true, 'glob should be supported on Node 22');
+
+  const sqliteOn20 = getNativeRule('better-sqlite3', '20.0.0');
+  assert.equal(sqliteOn20.isSupported, false, 'better-sqlite3 requires Node 22.5.0+');
+
+  const sqliteOn22 = getNativeRule('better-sqlite3', '22.5.0');
+  assert.equal(sqliteOn22.isSupported, true, 'better-sqlite3 is supported on Node 22.5.0+');
+
+  const wsOn20 = getNativeRule('ws', '20.0.0');
+  assert.equal(wsOn20.isSupported, false, 'ws requires Node 22.0.0+');
+
+  const wsOn22 = getNativeRule('ws', '22.0.0');
+  assert.equal(wsOn22.isSupported, true, 'ws is supported on Node 22.0.0+');
+
+  const tsxOn20 = getNativeRule('tsx', '20.0.0');
+  assert.equal(tsxOn20.isSupported, false, 'tsx requires Node 22.6.0+');
+
+  const tsxOn22 = getNativeRule('tsx', '22.6.0');
+  assert.equal(tsxOn22.isSupported, true, 'tsx is supported on Node 22.6.0+');
 });
 
 test('getNativeRule detects modern web standards and Node utilities', () => {
@@ -488,3 +508,75 @@ test('auditProject and checkPackageUsage accept direct package.json file path as
   const checkResult = await checkPackageUsage(fixturePkgJson, 'uuid');
   assert.equal(checkResult.verdict, 'safe');
 });
+
+test('detectPackageManager correctly identifies lockfiles and defaults to npm', async () => {
+  const { mkdtemp, writeFile, rm, unlink } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+
+  const tempDir = await mkdtemp(join(tmpdir(), 'depshred-pm-test-'));
+
+  try {
+    // Default fallback (no lockfile)
+    const def = detectPackageManager(tempDir);
+    assert.equal(def.name, 'npm');
+    assert.equal(def.bin, 'npm');
+    assert.equal(def.removeCmd, 'uninstall');
+    assert.equal(def.lockfile, null);
+
+    // pnpm detection
+    const pnpmLock = join(tempDir, 'pnpm-lock.yaml');
+    await writeFile(pnpmLock, '');
+    const pnpmRes = detectPackageManager(tempDir);
+    assert.equal(pnpmRes.name, 'pnpm');
+    assert.equal(pnpmRes.removeCmd, 'remove');
+    assert.equal(pnpmRes.lockfile, 'pnpm-lock.yaml');
+    await unlink(pnpmLock);
+
+    // yarn detection
+    const yarnLock = join(tempDir, 'yarn.lock');
+    await writeFile(yarnLock, '');
+    const yarnRes = detectPackageManager(tempDir);
+    assert.equal(yarnRes.name, 'yarn');
+    assert.equal(yarnRes.removeCmd, 'remove');
+    await unlink(yarnLock);
+
+    // bun detection
+    const bunLock = join(tempDir, 'bun.lockb');
+    await writeFile(bunLock, '');
+    const bunRes = detectPackageManager(tempDir);
+    assert.equal(bunRes.name, 'bun');
+    assert.equal(bunRes.removeCmd, 'remove');
+    await unlink(bunLock);
+
+    // package-lock.json detection
+    const npmLock = join(tempDir, 'package-lock.json');
+    await writeFile(npmLock, '{}');
+    const npmRes = detectPackageManager(tempDir);
+    assert.equal(npmRes.name, 'npm');
+    assert.equal(npmRes.removeCmd, 'uninstall');
+    assert.equal(npmRes.lockfile, 'package-lock.json');
+
+    // file path argument detection
+    const pkgPath = join(tempDir, 'package.json');
+    await writeFile(pkgPath, '{}');
+    const fromFile = detectPackageManager(pkgPath);
+    assert.equal(fromFile.name, 'npm');
+    assert.equal(fromFile.removeCmd, 'uninstall');
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('auditProject returns packageManager info and dynamic action strings', async () => {
+  const fixturePkgJson = resolve('./test/fixtures/legacy-app/package.json');
+  const result = await auditProject({ path: fixturePkgJson });
+  assert.ok(result.packageManager);
+  assert.equal(result.packageManager.bin, 'npm');
+  assert.equal(result.version, VERSION);
+
+  const critical = result.results.find(item => item.tier === 'CRITICAL');
+  assert.ok(critical);
+  assert.ok(critical.action.startsWith('npm uninstall '));
+});
+

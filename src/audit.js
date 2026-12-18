@@ -3,6 +3,8 @@ import { join, dirname } from 'node:path';
 import { locateImports } from './locator.js';
 import { batchFetchMetadata } from './registry.js';
 import { getNativeRule, getAltRule } from './rules/index.js';
+import { detectPackageManager } from './detector.js';
+import { VERSION } from './version.js';
 
 /**
  * Format bytes into human-readable string (e.g. 1024 -> "1.0 KB", 1048576 -> "1.0 MB")
@@ -82,6 +84,7 @@ export async function auditProject(options = {}) {
     throw new Error(`Unable to read package.json in ${projectDir}: ${err.message}`);
   }
 
+  const pm = detectPackageManager(projectDir);
   const prodDeps = Object.keys(pkgJson.dependencies || {});
   const devDeps = Object.keys(pkgJson.devDependencies || {});
   const allDeps = [...new Set([...prodDeps, ...devDeps])];
@@ -149,9 +152,10 @@ export async function auditProject(options = {}) {
       unusedCount++;
       totalSaveableBytes += meta.unpackedSize;
       const isKnip = knipSet.has(pkg);
+      const action = `${pm.bin} ${pm.removeCmd} ${pkg}`;
       const detailsMsg = isKnip
-        ? `[Knip Upstream Finding] Unused dependency reported by Knip (run: npm uninstall ${pkg})`
-        : `0 imports detected in project (run: npm uninstall ${pkg})`;
+        ? `[Knip Upstream Finding] Unused dependency reported by Knip (run: ${action})`
+        : `0 imports detected in project (run: ${action})`;
       results.push({
         name: pkg,
         tier: 'UNUSED',
@@ -160,7 +164,7 @@ export async function auditProject(options = {}) {
         size: meta.unpackedSize,
         dependenciesCount: meta.dependenciesCount,
         details: detailsMsg,
-        action: `npm uninstall ${pkg}`,
+        action,
         imports: []
       });
       continue;
@@ -180,6 +184,7 @@ export async function auditProject(options = {}) {
         details: nativeRule.description,
         diff: nativeRule.diff,
         rule: nativeRule,
+        action: `${pm.bin} ${pm.removeCmd} ${pkg}`,
         imports
       });
       continue;
@@ -257,9 +262,11 @@ export async function auditProject(options = {}) {
   }
 
   return {
+    version: VERSION,
     projectName: pkgJson.name || 'project',
     projectDir,
     targetNode,
+    packageManager: pm,
     totalDependencies: allDeps.length,
     scannedFilesCount,
     totalSaveableBytes,

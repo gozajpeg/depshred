@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-10-25
+
+### Added
+- **Multi-Package Manager Detection (`src/detector.js`):** Automatically detects `pnpm`, `yarn`, `bun`, and `npm` by locating lockfiles (`pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`, `bun.lock`, `package-lock.json`) and traversing upward to the repository root.
+- **Dynamic Removal Commands:** Scorecard reports, interactive TUI actions, and audit data dynamically output the exact removal command for the detected package manager (such as `pnpm remove <pkg>`, `yarn remove <pkg>`, `bun remove <pkg>`, `npm uninstall <pkg>`).
+- **Node 22+ Native Standard Library Rules:**
+  - `better-sqlite3` and `sqlite3` -> Node 22.5.0+ built-in `node:sqlite` (`DatabaseSync`).
+  - `ws` -> Node 22.0.0+ global `WebSocket` client.
+  - `tsx` and `ts-node` -> Node 22.6.0+ native type stripping (`node --experimental-strip-types`).
+- **Dynamic Version Resolution (`src/version.js`):** CLI banner and version queries dynamically reflect package version.
+
+### Removed
+- Removed editor agent rules and skill templates to keep `depshred` a focused, zero-dependency CLI.
+- Removed `--init-skill` CLI flag and associated prompts.
+
 ## [1.1.1] - 2026-10-14
 
 ### Fixed

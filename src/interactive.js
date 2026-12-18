@@ -1,6 +1,7 @@
 import pc from './colors.js';
 import readline from 'node:readline';
 import { formatBytes } from './audit.js';
+import { VERSION } from './version.js';
 
 /**
  * Launch terminal interactive browser.
@@ -12,6 +13,8 @@ export async function runInteractive(auditData) {
   }
 
   const { results, summary, totalDependencies, totalSaveableBytes, projectName, targetNode } = auditData;
+  const version = auditData.version || VERSION;
+  const pm = auditData.packageManager || { bin: 'npm', removeCmd: 'uninstall' };
   if (results.length === 0) {
     return false;
   }
@@ -29,7 +32,7 @@ export async function runInteractive(auditData) {
     process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
 
     console.log(pc.bold(pc.white('+--------------------------------------------------------------------------+')));
-    console.log(pc.bold(pc.white(`| depshred v1.1.1 (Target Node: ${targetNode})`)));
+    console.log(pc.bold(pc.white(`| depshred v${version} (Target Node: ${targetNode})`)));
     console.log(pc.bold(pc.white(`| Project: ${projectName} (${totalDependencies} dependencies scanned)`)));
     console.log(pc.bold(pc.white('+--------------------------------------------------------------------------+')));
     console.log(pc.red(`| [CRITICAL] ${summary.critical} native replacements (saves ~${formatBytes(totalSaveableBytes)})`));
@@ -57,7 +60,7 @@ export async function runInteractive(auditData) {
           console.log('');
         }
         console.log(pc.bold('Action:'));
-        console.log(pc.cyan(`  npm uninstall ${item.name}`));
+        console.log(pc.cyan(`  ${pm.bin} ${pm.removeCmd} ${item.name}`));
         console.log(pc.dim(`  Saves ~${formatBytes(item.size)} unpacked disk space.`));
         console.log('');
       }
@@ -65,7 +68,7 @@ export async function runInteractive(auditData) {
       // Unused items: show clear uninstall command and ignore instructions
       if (item.tier === 'UNUSED') {
         console.log(pc.bold('Recommended Action:'));
-        console.log(pc.cyan(`  npm uninstall ${item.name}`));
+        console.log(pc.cyan(`  ${pm.bin} ${pm.removeCmd} ${item.name}`));
         console.log(pc.dim(`  Zero imports or config references found in project.`));
         console.log(pc.dim(`  To permanently ignore, add to package.json: "depshred": { "ignore": ["${item.name}"] }`));
         console.log('');

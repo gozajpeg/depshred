@@ -1,15 +1,18 @@
 import pc from './colors.js';
 import { formatBytes } from './audit.js';
+import { VERSION } from './version.js';
 
 /**
  * Format and print audit scorecard to terminal.
  */
 export function printScorecard(auditData, options = {}) {
   const { summary, results, totalDependencies, totalSaveableBytes, projectName, targetNode } = auditData;
+  const version = auditData.version || VERSION;
+  const pm = auditData.packageManager || { bin: 'npm', removeCmd: 'uninstall' };
 
   console.log('');
   console.log(pc.bold(pc.white('+--------------------------------------------------------------------------+')));
-  console.log(pc.bold(pc.white(`| depshred v1.1.1 (Target Node: ${targetNode})`)));
+  console.log(pc.bold(pc.white(`| depshred v${version} (Target Node: ${targetNode})`)));
   console.log(pc.bold(pc.white(`| Project: ${projectName} (${totalDependencies} dependencies scanned)`)));
   console.log(pc.bold(pc.white('+--------------------------------------------------------------------------+')));
 
@@ -48,7 +51,7 @@ export function printScorecard(auditData, options = {}) {
     for (const item of unusedItems) {
       console.log(`  ${pc.bold(pc.yellow('[UNUSED]'))}   ${pc.bold(item.name)} (unpacked: ${formatBytes(item.size)})`);
     }
-    const uninstallCmd = `npm uninstall ${unusedItems.map((i) => i.name).join(' ')}`;
+    const uninstallCmd = `${pm.bin} ${pm.removeCmd} ${unusedItems.map((i) => i.name).join(' ')}`;
     console.log('');
     console.log(`  ${pc.bold('Quick removal command:')}`);
     console.log(`  ${pc.cyan(uninstallCmd)}`);

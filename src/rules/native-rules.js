@@ -154,6 +154,68 @@ const files = globSync('**/*.js');`,
     replacement: "import { globSync } from 'node:fs';"
   },
   {
+    name: 'better-sqlite3',
+    minNode: '22.5.0',
+    description: 'Native node:sqlite DatabaseSync',
+    diff: `// Before:
+import Database from 'better-sqlite3';
+const db = new Database('app.db');
+const rows = db.prepare('SELECT * FROM users').all();
+
+// After:
+import { DatabaseSync } from 'node:sqlite';
+const db = new DatabaseSync('app.db');
+const rows = db.prepare('SELECT * FROM users').all();`,
+    replacement: "import { DatabaseSync } from 'node:sqlite';"
+  },
+  {
+    name: 'sqlite3',
+    minNode: '22.5.0',
+    description: 'Native node:sqlite DatabaseSync',
+    diff: `// Before:
+import sqlite3 from 'sqlite3';
+const db = new sqlite3.Database('app.db');
+
+// After:
+import { DatabaseSync } from 'node:sqlite';
+const db = new DatabaseSync('app.db');`,
+    replacement: "import { DatabaseSync } from 'node:sqlite';"
+  },
+  {
+    name: 'ws',
+    minNode: '22.0.0',
+    description: 'Native global WebSocket (client)',
+    diff: `// Before:
+import WebSocket from 'ws';
+const ws = new WebSocket('wss://example.com/socket');
+
+// After (native global, zero imports):
+const ws = new WebSocket('wss://example.com/socket');`,
+    replacement: 'new WebSocket(url)'
+  },
+  {
+    name: 'tsx',
+    minNode: '22.6.0',
+    description: 'Native TypeScript runner node --experimental-strip-types',
+    diff: `// Before (package.json scripts):
+"dev": "tsx server.ts"
+
+// After:
+"dev": "node --experimental-strip-types server.ts"`,
+    command: 'node --experimental-strip-types'
+  },
+  {
+    name: 'ts-node',
+    minNode: '22.6.0',
+    description: 'Native TypeScript runner node --experimental-strip-types',
+    diff: `// Before (package.json scripts):
+"dev": "ts-node server.ts"
+
+// After:
+"dev": "node --experimental-strip-types server.ts"`,
+    command: 'node --experimental-strip-types'
+  },
+  {
     name: 'querystring',
     minNode: '10.0.0',
     description: 'Native URLSearchParams / URL',
